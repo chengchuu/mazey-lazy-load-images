@@ -33,6 +33,7 @@ function isProjectRequest(request) {
   const url = new URL(request.url);
   return (
     request.method === "GET" &&
+    !request.headers.has("range") &&
     url.origin === self.location.origin &&
     url.pathname.startsWith(PROJECT_BASE) &&
     !url.pathname.endsWith(".map")
@@ -53,22 +54,28 @@ async function put(request, response) {
       .map((key) => cache.delete(key)),
   );
 }
+async function match(request) {
+  return caches
+    .match(request, { cacheName: CACHE_NAME })
+    .catch(() => undefined);
+}
 async function networkFirst(request) {
+  let response;
   try {
-    const response = await fetch(request);
-    await put(request, response);
-    return response;
+    response = await fetch(request);
   } catch (error) {
-    const cached = await caches.match(request, { cacheName: CACHE_NAME });
+    const cached = await match(request);
     if (cached) return cached;
     throw error;
   }
+  await put(request, response).catch(() => undefined);
+  return response;
 }
 async function cacheFirst(request) {
-  const cached = await caches.match(request, { cacheName: CACHE_NAME });
+  const cached = await match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  await put(request, response);
+  await put(request, response).catch(() => undefined);
   return response;
 }
 self.addEventListener("install", (event) =>

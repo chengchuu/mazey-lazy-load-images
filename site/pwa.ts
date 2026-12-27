@@ -25,6 +25,7 @@ function initializeInstall(config: SitePwaConfig): void {
     document.querySelectorAll<HTMLButtonElement>("[data-pwa-install]"),
   );
   let prompt: InstallPrompt | null = null;
+  let pending: InstallPrompt | null = null;
   const hide = () =>
     buttons.forEach((button) => {
       button.hidden = true;
@@ -35,8 +36,9 @@ function initializeInstall(config: SitePwaConfig): void {
     });
   if (isStandalonePWA()) hide();
   window.addEventListener("beforeinstallprompt", (event) => {
-    if (isStandalonePWA()) return;
+    if (!buttons.length || isStandalonePWA()) return;
     event.preventDefault();
+    pending = null;
     prompt = event as InstallPrompt;
     buttons.forEach((button) => {
       button.hidden = false;
@@ -51,23 +53,28 @@ function initializeInstall(config: SitePwaConfig): void {
       if (!prompt) return;
       const current = prompt;
       prompt = null;
+      pending = current;
+      hide();
+      let message: string;
       try {
         await current.prompt();
         const choice = await current.userChoice;
-        announce(
+        message =
           choice.outcome === "accepted"
             ? `${config.appName} installation was accepted.`
-            : "Installation was dismissed. Use the browser install menu to try later.",
-        );
+            : "Installation was dismissed. Use the browser install menu to try later.";
       } catch {
-        announce(
-          "The browser could not open the install prompt. Use its install menu instead.",
-        );
+        message =
+          "The browser could not open the install prompt. Use its install menu instead.";
       }
-      hide();
+      if (pending !== current) return;
+      pending = null;
+      announce(message);
     }),
   );
   window.addEventListener("appinstalled", () => {
+    prompt = null;
+    pending = null;
     hide();
     announce(`${config.appName} was installed.`);
   });
