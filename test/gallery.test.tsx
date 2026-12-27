@@ -114,6 +114,13 @@ test("keeps feedback backgrounds while loaded tiles are transparent", () => {
   );
 });
 
+test("keeps error feedback in flow so short tiles can fit the retry button", () => {
+  expect(DEFAULT_STYLES).toMatch(
+    /\.mlli-tile\[data-status='error'\] \{[^}]*overflow: clip;/,
+  );
+  expect(DEFAULT_STYLES).toMatch(/\.mlli-error \{[^}]*position: relative;/);
+});
+
 test("renders ordered sections and normalizes string and object images", () => {
   const { container } = render(<LazyImageGallery items={items} />);
 
@@ -400,6 +407,68 @@ test("uses gallery-level placeholder and fallback defaults", () => {
   expect(tile.querySelector<HTMLImageElement>(".mlli-fallback")?.src).toBe(
     "https://example.com/default-fallback.jpg",
   );
+});
+
+test("crossfades a visible placeholder and cleans it up without transition events", () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = render(
+      <LazyImageGallery items={items} defaultPlaceholderSrc="/first.jpg" />,
+    );
+    const tile = container.querySelector(".mlli-tile")!;
+    act(() => latestObserver().intersect(tile));
+    const placeholder = tile.querySelector(".mlli-placeholder")!;
+    fireEvent.load(placeholder);
+    fireEvent.load(tile.querySelector(".mlli-image")!);
+    expect(tile.querySelector(".mlli-placeholder")).toBe(placeholder);
+    expect(placeholder.getAttribute("data-visible")).toBe("false");
+
+    act(() => jest.runOnlyPendingTimers());
+    expect(tile.querySelector(".mlli-placeholder")).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("removes a pending placeholder after success and does not request a replacement", () => {
+  const galleryItems: GalleryItem[] = [
+    { title: "With placeholder", images: ["/source.jpg"] },
+  ];
+  const { container, rerender } = render(
+    <LazyImageGallery
+      items={galleryItems}
+      defaultPlaceholderSrc="/first.jpg"
+    />,
+  );
+  const tile = container.querySelector(".mlli-tile")!;
+  act(() => latestObserver().intersect(tile));
+  expect(tile.querySelector(".mlli-placeholder")).not.toBeNull();
+  fireEvent.load(tile.querySelector(".mlli-image")!);
+  expect(tile.querySelector(".mlli-placeholder")).toBeNull();
+
+  rerender(
+    <LazyImageGallery
+      items={galleryItems}
+      defaultPlaceholderSrc="/second.jpg"
+    />,
+  );
+  expect(tile.querySelector(".mlli-placeholder")).toBeNull();
+});
+
+test("ignores notifications queued by a replaced observer", () => {
+  const { container, rerender } = render(<LazyImageGallery items={items} />);
+  const tile = container.querySelector(".mlli-tile")!;
+  const source = tile.querySelector(".mlli-image")!;
+  const previous = latestObserver();
+
+  rerender(<LazyImageGallery items={items} rootMargin="0px" />);
+  expect(previous.disconnected).toBe(true);
+  expect(latestObserver().observed.has(tile)).toBe(true);
+
+  act(() => previous.intersect(tile));
+  expect(source.getAttribute("src")).toBeNull();
+  act(() => latestObserver().intersect(tile));
+  expect(source.getAttribute("src")).toBe("https://example.com/decorative.jpg");
 });
 
 test("preserves default labels when partial values are undefined", () => {

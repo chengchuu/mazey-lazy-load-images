@@ -14,7 +14,7 @@ import type {
   SyntheticEvent,
 } from "react";
 
-import { DEFAULT_STYLES } from "./styles";
+import { DEFAULT_STYLES, IMAGE_FADE_MS } from "./styles";
 import type {
   GalleryImage,
   GalleryLabels,
@@ -125,12 +125,14 @@ function LazyGalleryImage({
   const [revealed, setRevealed] = useState(false);
   const [status, setStatus] = useState<ImageStatus>("idle");
   const [attempt, setAttempt] = useState(1);
-  const [placeholderLoaded, setPlaceholderLoaded] = useState(false);
+  const [loadedPlaceholder, setLoadedPlaceholder] = useState<string>();
   const [placeholderFailed, setPlaceholderFailed] = useState(false);
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const [loadedAspectRatio, setLoadedAspectRatio] = useState<number>();
 
   const placeholderSrc = image.placeholderSrc ?? defaultPlaceholderSrc;
+  const displayedPlaceholder =
+    status === "loaded" ? loadedPlaceholder : placeholderSrc;
   const fallbackSrc = image.fallbackSrc ?? defaultFallbackSrc;
   const sourceIdentity = getSourceIdentity(image);
   const hasSource =
@@ -146,9 +148,19 @@ function LazyGalleryImage({
   }, [sourceIdentity]);
 
   useEffect(() => {
-    setPlaceholderLoaded(false);
+    setLoadedPlaceholder(undefined);
     setPlaceholderFailed(false);
   }, [placeholderSrc]);
+
+  useEffect(() => {
+    if (status !== "loaded" || !loadedPlaceholder) return;
+    // Reduced motion and cached images can skip transitionend entirely.
+    const timer = setTimeout(
+      () => setLoadedPlaceholder(undefined),
+      IMAGE_FADE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [status, loadedPlaceholder]);
 
   useEffect(() => {
     setFallbackFailed(false);
@@ -251,14 +263,16 @@ function LazyGalleryImage({
       {(status === "idle" || status === "loading") && (
         <span className="mlli-skeleton" aria-hidden="true" />
       )}
-      {revealed && placeholderSrc && !placeholderFailed && (
+      {revealed && displayedPlaceholder && !placeholderFailed && (
         <img
           className="mlli-placeholder"
-          src={placeholderSrc}
+          src={displayedPlaceholder}
           alt=""
           aria-hidden="true"
-          data-visible={placeholderLoaded && status !== "loaded"}
-          onLoad={() => setPlaceholderLoaded(true)}
+          data-visible={
+            loadedPlaceholder === displayedPlaceholder && status !== "loaded"
+          }
+          onLoad={() => setLoadedPlaceholder(displayedPlaceholder)}
           onError={() => setPlaceholderFailed(true)}
         />
       )}
@@ -360,6 +374,7 @@ export function LazyImageGallery({
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (observerRef.current !== observer) return;
         entries.forEach((entry) => {
           if (!entry.isIntersecting) {
             return;
