@@ -4,6 +4,7 @@ import type {
   LazyImageGalleryProps,
 } from "../src";
 import { mountLazyImageGallery } from "../src";
+import { observeGalleryStatus } from "./gallery-status";
 
 const placeholder =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="24"%3E%3Crect width="100%25" height="100%25" fill="%23dbeafe"/%3E%3C/svg%3E';
@@ -100,16 +101,23 @@ import "./playground.css";
 
 const galleryElement = document.querySelector("#gallery");
 const statusElement = document.querySelector("#event-status");
+if (!galleryElement || !statusElement) {
+  throw new Error("The gallery example target or status output is missing.");
+}
+observeGalleryStatus(galleryElement, statusElement);
 const errorElement = document.querySelector<HTMLElement>("#gallery-error");
+const galleryControls = document.querySelectorAll<HTMLButtonElement>(
+  "#show-small, #show-all, #destroy",
+);
+const remountButton = document.querySelector<HTMLButtonElement>("#remount");
 const initialItems = createExampleItems(1, 12);
 let controller: LazyImageGalleryController | undefined;
-let loadCount = 0;
-let errorCount = 0;
 
-function setStatus(): void {
-  if (statusElement) {
-    statusElement.textContent = `${loadCount} loaded, ${errorCount} failed`;
-  }
+function updateControls(): void {
+  galleryControls.forEach((button) => {
+    button.disabled = !controller;
+  });
+  if (remountButton) remountButton.disabled = !!controller;
 }
 
 function createGalleryProps(items: GalleryItem[]): LazyImageGalleryProps {
@@ -118,31 +126,12 @@ function createGalleryProps(items: GalleryItem[]): LazyImageGalleryProps {
     minColumnWidth: "220px",
     defaultPlaceholderSrc: placeholder,
     defaultFallbackSrc: fallback,
-    onImageLoad: ({ stage }) => {
-      if (stage === "source") {
-        loadCount += 1;
-        setStatus();
-      }
-    },
-    onImageError: ({ stage }) => {
-      if (stage === "source") {
-        errorCount += 1;
-        setStatus();
-      }
-    },
   };
 }
 
-function mount(items: GalleryItem[]): void {
-  if (!galleryElement) {
-    throw new Error("The gallery example target is missing.");
-  }
-
+function mount(target: Element, items: GalleryItem[]): void {
   try {
-    controller = mountLazyImageGallery(
-      galleryElement,
-      createGalleryProps(items),
-    );
+    controller = mountLazyImageGallery(target, createGalleryProps(items));
     if (errorElement) errorElement.hidden = true;
   } catch (cause) {
     if (errorElement) {
@@ -153,10 +142,10 @@ function mount(items: GalleryItem[]): void {
           : "The gallery could not be mounted.";
     }
   }
+  updateControls();
 }
 
-mount(initialItems);
-setStatus();
+mount(galleryElement, initialItems);
 
 document.querySelector("#show-small")?.addEventListener("click", () => {
   controller?.update(createGalleryProps(createExampleItems(0, 0)));
@@ -169,10 +158,11 @@ document.querySelector("#show-all")?.addEventListener("click", () => {
 document.querySelector("#destroy")?.addEventListener("click", () => {
   controller?.destroy();
   controller = undefined;
+  updateControls();
 });
 
-document.querySelector("#remount")?.addEventListener("click", () => {
+remountButton?.addEventListener("click", () => {
   if (!controller) {
-    mount(initialItems);
+    mount(galleryElement, initialItems);
   }
 });

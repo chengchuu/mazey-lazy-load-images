@@ -1,36 +1,23 @@
-# Output folders
 node_modules/
 dist/
 dist-dev/
 test/unit/coverage
 test/e2e/reports
-
-# Cache folders
 .sass-cache/
 undefined/
 temp/
 lib/
 docs/
-
-# Editor directories and files
 .idea
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
-
-# System files
 .DS_Store
-
-# Local env files
 .env.local
 .env.*.local
-
-# Log files
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 selenium-debug.log*
-
-# Lock files
 package-lock.json

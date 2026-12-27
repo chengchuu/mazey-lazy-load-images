@@ -1,3 +1,5 @@
+export const IMAGE_FADE_MS = 220;
+
 export const DEFAULT_STYLES: string = `
 .mlli-root {
   --mlli-column-width: 240px;
@@ -100,7 +102,7 @@ export const DEFAULT_STYLES: string = `
 .mlli-image {
   z-index: 2;
   opacity: 0;
-  transition: opacity 220ms ease;
+  transition: opacity ${IMAGE_FADE_MS}ms ease;
 }
 
 .mlli-image[data-loaded='true'] {
@@ -112,9 +114,14 @@ export const DEFAULT_STYLES: string = `
   opacity: 0.28;
 }
 
+/* Let in-flow feedback set a minimum height even for panoramic images. */
+.mlli-tile[data-status='error'] {
+  display: inline-grid;
+  overflow: clip;
+}
+
 .mlli-error {
-  position: absolute;
-  inset: 0;
+  position: relative;
   z-index: 3;
   display: grid;
   place-content: center;
@@ -123,6 +130,7 @@ export const DEFAULT_STYLES: string = `
   padding: 1rem;
   background: color-mix(in srgb, var(--mlli-error-background) 86%, transparent);
   color: var(--mlli-error-foreground);
+  overflow-wrap: anywhere;
   text-align: center;
 }
 

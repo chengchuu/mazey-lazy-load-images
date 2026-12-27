@@ -102,6 +102,21 @@ test("release workflows keep Pages and npm publication boundaries separate", () 
   expect(publish).not.toMatch(/branches:\s*\[main\]/);
 });
 
+test("npm publication uses trusted publishing only in the publish job", () => {
+  const publish = read(".github/workflows/publish-npm.yml");
+  const [validate, publishJob] = publish.split("\n  publish:");
+
+  expect(publishJob).toBeDefined();
+  expect(validate).toContain("npm install --global npm@11.18.0");
+  expect(validate).not.toContain("id-token: write");
+  expect(publishJob).toContain("npm install --global npm@11.18.0");
+  expect(publishJob).toMatch(
+    /permissions:\s*\n\s+contents: read\s*\n\s+id-token: write/,
+  );
+  expect(publishJob).toContain("npm publish --access public");
+  expect(publish).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN/);
+});
+
 test("website dependencies remain development-only", () => {
   const pkg = require("../package.json");
   expect(pkg.dependencies).toEqual({
